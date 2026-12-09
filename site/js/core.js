@@ -105,19 +105,39 @@ function resize() {
   cv.height = r.height * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (!cam.scale) fit();
+  else { recomputeLimits(); clamp(); clampCenter(); }
   draw();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
-function fit() {
+function recomputeLimits() {
   const r = cv.getBoundingClientRect();
   const sx = r.width / (G.E - G.W), sy = r.height / (G.N - G.S);
   cam.min = Math.min(sx, sy) * 0.9;
   cam.max = Math.max(sx, sy) * 24;
+}
+function fit() {
+  recomputeLimits();
   cam.scale = cam.min * 1.6;
   clamp();
+  clampCenter();
 }
 function clamp() { cam.scale = Math.max(cam.min, Math.min(cam.max, cam.scale)); }
+
+/* Keep the county in sight. Without this a pan can fling the map into empty
+   space and there is no way back except the zoom-out button, which phones
+   hide. The centre is allowed to leave the county by at most one viewport
+   worth on each side, so the map always has something on it. */
+function clampCenter() {
+  const r = cv.getBoundingClientRect();
+  const halfW = (r.width / 2) / (cam.scale * M2X());
+  const halfH = (r.height / 2) / cam.scale;
+  const padX = Math.max(halfW, (G.E - G.W) * 0.05);
+  const padY = Math.max(halfH, (G.N - G.S) * 0.05);
+  cam.cx = Math.max(G.W - padX, Math.min(G.E + padX, cam.cx));
+  cam.cy = Math.max(G.S - padY, Math.min(G.N + padY, cam.cy));
+}
 
 const px = lon => (lon - cam.cx) * cam.scale * M2X() + cv.getBoundingClientRect().width / 2;
 const py = lat => (cam.cy - lat) * cam.scale + cv.getBoundingClientRect().height / 2;

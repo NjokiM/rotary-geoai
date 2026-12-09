@@ -1,0 +1,9 @@
+# Cloudflare Pages: revalidate everything.
+# This site is hand-deployed and its data files change on every bake, so a
+# browser that caches them heuristically will show an older city than the one
+# on disk. no-cache still gets a cheap 304 (Pages sends ETag + Last-Modified),
+# so the cost is one conditional request per asset, never a wrong pixel.
+/*
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

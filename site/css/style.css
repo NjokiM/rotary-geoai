@@ -1,0 +1,194 @@
+/* GeoAI Nairobi — kenyaciv-style platform chrome. Light + dark, mobile-first. */
+:root{
+  --bg:#0e1420; --bg2:#141d2e; --bg3:#1b2739; --line:#26344a; --line2:#33445e;
+  --fg:#e9eef6; --fg2:#a7b6c9; --fg3:#6e8199;
+  --accent:#0b6e4f; --accent2:#14a06f; --gold:#ffb020; --bad:#ff5c5c; --warn:#ff9f43; --info:#4aa8ff;
+  --panel:#101a2a; --chip:#182539;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#f4f6f8; --bg2:#e9edf1; --bg3:#dde4ea; --line:#c8d2dc; --line2:#b2bfcb;
+  --fg:#17222e; --fg2:#41536a; --fg3:#6b7f97;
+  --panel:#ffffff; --chip:#eef2f6;
+}
+*{box-sizing:border-box}
+/* The `hidden` attribute must beat any author `display` rule (e.g. #modal{display:flex}),
+   otherwise a "hidden" overlay is still painted. */
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+a{color:var(--info);text-decoration:none}
+kbd{font-family:var(--mono);font-size:10px;background:var(--chip);border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+
+#app{display:grid;height:100vh;height:100dvh;
+  grid-template-columns:264px 1fr 380px;
+  grid-template-rows:52px 1fr 40px;
+  grid-template-areas:"top top top" "left stage right" "bottom bottom bottom"}
+@media (max-width:900px){
+  #app{grid-template-columns:0 1fr 0;grid-template-rows:52px 1fr 230px 36px;
+    grid-template-areas:"top top top" "stage stage stage" "right right right" "bottom bottom bottom"}
+  #left{display:none}
+  #right{border-top:1px solid var(--line)}
+  /* Phones: the subtitle is noise and it was starving the nav down to 138px of
+     343px, leaving 4 of 6 routes clipped. Drop it, let the nav scroll. */
+  .brand-text i{display:none}
+  #nav{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    /* fade the right edge so a scrolling bar doesn't look like a truncated one */
+    mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
+  #nav::-webkit-scrollbar{display:none}
+  #nav a{padding:6px 7px}
+  /* Keyboard hints are meaningless on touch, and they were squeezing the source
+     credit (#foot-src) to width 0 — which is an attribution problem, not cosmetic. */
+  #foot-keys{display:none}
+  #foot-src{flex:1;min-width:0;text-align:left}
+  /* the panel scrolls behind a fixed row edge; keep the last line off the fold */
+  #right{padding-bottom:22px}
+}
+
+/* ---------- top ---------- */
+#topbar{grid-area:top;display:flex;align-items:center;gap:12px;padding:0 12px;
+  background:var(--bg2);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;color:var(--fg)}
+.brand-mark{width:26px;height:26px;border-radius:50%;
+  background:radial-gradient(circle at center,var(--gold) 0 30%,var(--accent) 31% 100%)}
+.brand-text{display:flex;flex-direction:column;line-height:1.15}
+.brand-text b{font-size:13.5px}
+.brand-text i{font-style:normal;font-size:10px;color:var(--fg2)}
+#nav{display:flex;gap:2px;margin-left:8px;overflow-x:auto}
+#nav a{font-size:12px;padding:6px 9px;border-radius:6px;color:var(--fg2);white-space:nowrap}
+#nav a.on{background:var(--chip);color:var(--fg);font-weight:600}
+#nav a:hover{color:var(--fg)}
+#top-actions{margin-left:auto;display:flex;gap:4px}
+#top-actions button{width:30px;height:30px;border-radius:6px;font-size:14px;color:var(--fg2);
+  border:1px solid transparent}
+#top-actions button:hover{background:var(--chip);color:var(--fg)}
+
+/* ---------- left ---------- */
+#left{grid-area:left;background:var(--bg2);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden}
+#lenslist{flex:1;overflow-y:auto;padding:8px}
+.lens-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;border-radius:8px;
+  border:1px solid transparent;text-align:left;margin-bottom:2px}
+.lens-row:hover{background:var(--chip)}
+.lens-row.on{background:var(--chip);border-color:var(--line2)}
+.lens-row .num{font-family:var(--mono);font-size:10px;color:var(--fg3);width:14px}
+.lens-row .sw{width:14px;height:14px;border-radius:4px;flex:none}
+.lens-row .nm{font-size:12.5px;font-weight:600;flex:1}
+.lens-row .avail{font-size:9px;padding:1px 5px;border-radius:8px;font-family:var(--mono)}
+.avail.ok{background:rgba(20,160,111,.18);color:var(--accent2)}
+.avail.no{background:rgba(255,92,92,.15);color:var(--bad)}
+#legend{border-top:1px solid var(--line);padding:10px 12px 14px;font-size:11px;color:var(--fg2)}
+#legend .lg-bar{height:10px;border-radius:5px;margin:6px 0 4px}
+
+/* ---------- stage ---------- */
+#stage{grid-area:stage;position:relative;overflow:hidden;background:var(--bg3)}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map.pin{cursor:crosshair}
+#map-hud{position:absolute;left:10px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5}
+#zoombar{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  background:var(--panel)}
+#zoombar button{width:32px;height:30px;font-size:16px;color:var(--fg2)}
+#zoombar button:hover{background:var(--chip);color:var(--fg)}
+#map-note{max-width:300px;font-size:10.5px;color:var(--fg2);background:var(--panel);
+  border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+#bottombar{grid-area:bottom;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 12px;background:var(--bg2);border-top:1px solid var(--line);
+  font-size:10.5px;color:var(--fg3);overflow:hidden;white-space:nowrap}
+#foot-src{color:var(--fg2);overflow:hidden;text-overflow:ellipsis}
+#foot-keys{flex:none;color:var(--fg3);font-family:var(--mono)}
+
+/* ---------- right panel ---------- */
+#right{grid-area:right;background:var(--panel);border-left:1px solid var(--line);
+  overflow-y:auto;padding:14px}
+@media (max-width:900px){#right{border-left:none}}
+#panel h2{font-size:16px;margin:2px 0 2px}
+#panel .sub{font-size:11px;color:var(--fg3);margin-bottom:10px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.5}
+.card h3{font-size:12px;margin:0 0 6px;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em}
+.card .q{font-size:14px;font-weight:650;margin-bottom:4px}
+.dec-row{display:flex;gap:8px;margin:3px 0}
+.dec-row b{flex:none;width:64px;font-size:10px;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;padding-top:1px}
+.conf{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 8px;border-radius:8px;margin-top:4px}
+.conf.hi{background:rgba(20,160,111,.15);color:var(--accent2)}
+.conf.mid{background:rgba(255,159,67,.16);color:var(--warn)}
+.conf.lo{background:rgba(255,92,92,.14);color:var(--bad)}
+.conf.none{background:rgba(110,129,153,.15);color:var(--fg2)}
+.src{font-size:10.5px;color:var(--fg3);margin-top:6px;line-height:1.45}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.pill{font-size:11px;background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:3px 9px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;margin:6px 0}
+.kv b{color:var(--fg3);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;align-self:center}
+.mono{font-family:var(--mono);font-size:11px}
+.btn{display:inline-block;background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;
+  padding:8px 14px;border-radius:8px;border:none;margin:4px 6px 4px 0}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:var(--chip);color:var(--fg);border:1px solid var(--line)}
+input[type=text],textarea{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;font-family:inherit;font-size:12.5px}
+ul.tight{margin:4px 0;padding-left:18px;font-size:12px;line-height:1.55}
+ul.tight li{margin:3px 0}
+
+/* ---------- pin card ---------- */
+#pin-card{position:absolute;top:12px;right:12px;z-index:6;width:min(320px,calc(100% - 24px));
+  background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:12px;
+  box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12.5px;line-height:1.5}
+#pin-card h3{margin:0 0 6px;font-size:13px}
+#pin-card .x{position:absolute;top:8px;right:10px;color:var(--fg3);font-size:16px}
+#pin-card .latlon{font-family:var(--mono);font-size:10px;color:var(--fg3)}
+
+/* ---------- caption (presenter) ---------- */
+body.talk #app{grid-template-columns:0 1fr 0;grid-template-rows:0 1fr 0}
+body.talk #topbar,body.talk #left,body.talk #right,body.talk #bottombar{display:none}
+#caption{position:absolute;left:6vw;right:6vw;bottom:9vh;z-index:9;text-align:center;
+  font-size:clamp(18px,3.2vw,30px);font-weight:700;line-height:1.35;
+  text-shadow:0 2px 10px rgba(0,0,0,.6);pointer-events:none}
+#caption .step{display:block;font-size:12px;font-weight:400;color:var(--fg2);letter-spacing:.1em;
+  text-transform:uppercase;margin-bottom:6px}
+
+/* ---------- modal ---------- */
+#modal{position:fixed;inset:0;background:rgba(4,8,14,.55);display:flex;align-items:center;
+  justify-content:center;z-index:50;padding:18px}
+#modal-card{background:var(--panel);border:1px solid var(--line2);border-radius:14px;
+  max-width:680px;width:100%;max-height:84vh;overflow-y:auto;padding:20px 22px;position:relative}
+#modal-x{position:absolute;top:10px;right:14px;font-size:20px;color:var(--fg3)}
+#modal-body h2{margin-top:0}
+#modal-body table{border-collapse:collapse;width:100%;font-size:12px;margin:10px 0}
+#modal-body th,#modal-body td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#modal-body th{background:var(--bg2);color:var(--fg2);font-weight:600}
+@media (prefers-reduced-motion:no-preference){
+  #map{transition:none}
+}
+
+/* ---------- mobile lens bar: #left is hidden under 900px, so lenses need a picker here ---------- */
+#lensbar{display:none}
+@media (max-width:900px){
+  #lensbar{display:flex;position:absolute;top:0;left:0;right:0;z-index:6;gap:6px;
+    padding:6px 8px;overflow-x:auto;scrollbar-width:none;
+    background:linear-gradient(180deg,var(--panel),transparent)}
+  #lensbar::-webkit-scrollbar{display:none}
+  .lchip{flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;
+    border:1px solid var(--line);background:var(--panel);color:var(--fg2);font-size:11.5px;font-weight:600;white-space:nowrap}
+  .lchip .sw{width:9px;height:9px;border-radius:3px;flex:none}
+  .lchip .num{font-family:var(--mono);font-size:9.5px;color:var(--fg3)}
+  .lchip.on{border-color:var(--gold);color:var(--fg);background:var(--chip)}
+  .lchip.no{opacity:.45}
+  #map-hud{bottom:8px}
+}
+body.talk #lensbar{display:none}
+
+/* ---------- narrow screens: must come after the base #left rule (same specificity, later wins) ---------- */
+#mlegend{display:none}
+@media (max-width:900px){
+  #left{display:none}
+  /* #left is hidden here, so the colour key needs a home on a phone. */
+  #mlegend:not([hidden]){display:block;position:absolute;right:8px;bottom:8px;z-index:5;
+    max-width:min(190px,54%);background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:6px 8px;font-size:10px;color:var(--fg2);pointer-events:none;
+    box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  #mlegend b{display:block;font-size:10px;color:var(--fg);margin-bottom:3px}
+  #mlegend .lg-bar{height:7px;border-radius:4px}
+  #mlegend .lg-ends{display:flex;justify-content:space-between;font-size:9px;color:var(--fg3)}
+}
+body.talk #mlegend{display:none!important}

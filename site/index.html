@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoAI Nairobi — Data-Driven Solutions · Rotary talk by Njoki Maureen</title>
+<meta name="description" content="Seven lenses over one city: where, what, and what data can actually answer. A live explorable demo for a 30-minute Rotary talk.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="css/style.css?v=98b73831bb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230b6e4f'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ffb020'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <a class="brand" href="#/overview">
+      <span class="brand-mark"></span>
+      <span class="brand-text"><b>GeoAI Nairobi</b><i>Where? What? · Rotary talk · Njoki Maureen</i></span>
+    </a>
+    <nav id="nav" aria-label="Routes">
+      <a href="#/overview" data-route="/overview">Overview</a>
+      <a href="#/map?lens=retail" data-route="/map">Map</a>
+      <a href="#/try" data-route="/try">Try it</a>
+      <a href="#/careful" data-route="/careful">Careful</a>
+      <a href="#/start" data-route="/start">Start</a>
+      <a href="#/methods" data-route="/methods">Methods</a>
+    </nav>
+    <div id="top-actions">
+      <button id="btn-theme" title="Light / dark mode" aria-label="Toggle light or dark mode">◐</button>
+      <button id="btn-present" title="Presenter mode (P)" aria-label="Presenter mode">▶</button>
+      <button id="btn-help" title="About this site" aria-label="About">?</button>
+    </div>
+  </header>
+
+  <aside id="left">
+    <div id="lenslist" role="tablist" aria-label="Lenses"></div>
+    <div id="legend"></div>
+  </aside>
+
+  <main id="stage">
+    <canvas id="map" aria-label="Map of Nairobi"></canvas>
+    <div id="lensbar" role="tablist" aria-label="Lenses"></div>
+    <div id="map-hud">
+      <div id="zoombar">
+        <button id="zoom-in" title="Zoom in (+)">+</button>
+        <button id="zoom-out" title="Zoom out (−)">−</button>
+      </div>
+      <div id="map-note"></div>
+    </div>
+    <div id="pin-card" hidden></div>
+    <div id="mlegend" hidden></div>
+    <div id="caption" hidden></div>
+  </main>
+
+  <aside id="right" aria-live="polite">
+    <div id="panel"></div>
+  </aside>
+
+  <footer id="bottombar">
+    <span id="foot-src"></span>
+    <span id="foot-keys">
+      <kbd>1</kbd>–<kbd>7</kbd> lenses · <kbd>U</kbd> evidence hatch · <kbd>P</kbd> present · <kbd>?</kbd> help
+    </span>
+  </footer>
+
+</div>
+
+<div id="modal" hidden>
+  <div id="modal-card">
+    <button id="modal-x" aria-label="Close">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="data/meta.js?v=98b73831bb"></script>
+<script src="data/lens-data.js?v=98b73831bb"></script>
+<script src="js/core.js?v=98b73831bb"></script>
+<script src="js/qr.js?v=98b73831bb"></script>
+<script src="js/routes.js?v=98b73831bb"></script>
+<script src="js/ui.js?v=98b73831bb"></script>
+<script src="js/app.js?v=98b73831bb"></script>
+</body>
+</html>

@@ -90,11 +90,16 @@ you could not hit anyway.
 | Pinch | zooms about the point between your fingers and keeps it there — the ground point under your fingers does not slide |
 | Drag | pans |
 | Double tap | zooms in around the tap; double tap again to go back where you were |
-| Fit button | the 44×44 target in the top-right corner of the map puts the whole county back on screen |
+| Fit button | the 44×44 target in the bottom-left corner of the map puts the whole county back on screen |
 
 The pinch is solved, not approximated: the ground point under each finger is recorded when the
 second finger lands, and the camera is then solved so that point stays under that finger. On the
 live site a symmetric spread of 1.24× lands at 1.23999× with **0** drift in longitude and latitude.
+
+"Fit" means fit. The opening shot of every route is deliberately a little tighter than the county
+so the data fills the frame, but the fit button puts the **whole** county on screen with a margin —
+on a 390 px phone that is 374 px of county in a 390 px stage. They used to be the same number, which
+meant the button labelled "Fit the county in view" cropped 44% of the county off each side.
 
 ## Deploy
 

@@ -95,6 +95,17 @@ async function main() {
       bottombar: box('#bottombar'),
       footerOverlapsPanel: overlaps('#bottombar', '#right'),
       hudOverlapsLegend: overlaps('#map-hud', '#mlegend'),
+      hudOverlapsCanvas: overlaps('#map-hud', '#map'),
+      zoomFitPos: (() => { const e = g('#zoom-fit'); if (!e) return null; const r = e.getBoundingClientRect();
+        const s = g('#stage') ? g('#stage').getBoundingClientRect() : null;
+        return { x: Math.round(r.left - (s ? s.left : 0)), y: Math.round(r.top - (s ? s.top : 0)),
+                 cornerX: r.left < (s ? s.left + s.width / 2 : 0) ? 'left' : 'right',
+                 cornerY: r.top < (s ? s.top + s.height / 2 : 0) ? 'top' : 'bottom' }; })(),
+      countyBoxAtFit: (() => { fit(); draw();
+        return { x: Math.round(px(G.W)), y: Math.round(py(G.N)),
+                 w: Math.round(Math.abs(px(G.E) - px(G.W))), h: Math.round(Math.abs(py(G.S) - py(G.N))),
+                 canvasW: Math.round(cv.getBoundingClientRect().width),
+                 canvasH: Math.round(cv.getBoundingClientRect().height) }; })(),
     };
   })()`);
 
@@ -159,11 +170,14 @@ async function main() {
     const btn = document.getElementById('zoom-fit');
     out.fitButton = { visible: !!btn && getComputedStyle(btn).display !== 'none' };
     if (btn) { btn.click(); await frame(); }
-    // fit() deliberately lands at cam.min * 1.6 -- a little padding around the
-    // county -- so "at fit" is that, not cam.min.
-    const fitScale = cam.min * 1.6;
-    out.afterFitButton = { atFit: Math.abs(cam.scale - fitScale) < 1e-6,
-                           scale: +cam.scale.toFixed(2), fitScale: +fitScale.toFixed(2) };
+    // "fit" means the whole county is in view -- that is the promise on the
+    // button, and it is what a phone needs as its way home.
+    const fitTarget = fitScale();
+    const countyW = Math.round(Math.abs(px(G.E) - px(G.W)));
+    out.afterFitButton = { atFit: Math.abs(cam.scale - fitTarget) < 1e-6,
+                           scale: +cam.scale.toFixed(2), fitScale: +fitTarget.toFixed(2),
+                           countyWidth: countyW, canvasWidth: Math.round(r.width),
+                           wholeCountyVisible: countyW <= Math.round(r.width) };
     return out;
   })()`);
 

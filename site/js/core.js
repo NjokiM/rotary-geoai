@@ -104,7 +104,7 @@ function resize() {
   cv.width = r.width * dpr;
   cv.height = r.height * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!cam.scale) fit();
+  if (!cam.scale) frameDefault();
   else { recomputeLimits(); clamp(); clampCenter(); }
   draw();
 }
@@ -131,9 +131,33 @@ function recomputeLimits() {
   cam.min = Math.min(sx, sy) * 0.9;
   cam.max = Math.max(sx, sy) * 24;
 }
-function fit() {
+/* Two framings, and they are NOT the same thing.
+   frameDefault() is the opening shot: a little tighter than the county, so the
+   data fills the frame instead of floating in it.
+   fit() is the promise on the button -- the whole county, edge to edge -- and
+   it is what a phone needs as its way home.
+   These used to be one number, which meant "fit the county in view" cropped 44%
+   of the county off each side on a portrait phone: at 1.44x the county was 561px
+   wide on a 390px stage. */
+function frameDefault() {
   recomputeLimits();
   cam.scale = cam.min * 1.6;
+  clamp();
+  clampCenter();
+}
+/* The scale at which the whole county fits the stage, with a 4% margin. The
+   projection shrinks longitude by cos(lat), so the horizontal fit accounts for
+   it. The county is wider than it is tall, so on a portrait stage the width is
+   what binds and there is room to spare above and below. */
+function fitScale() {
+  const r = cv.getBoundingClientRect();
+  const m = Math.cos(((G.S + G.N) / 2) * Math.PI / 180);
+  const s = Math.min(r.width / ((G.E - G.W) * m), r.height / (G.N - G.S)) * 0.96;
+  return s > 0 ? s : cam.min;
+}
+function fit() {
+  recomputeLimits();
+  cam.scale = fitScale();
   clamp();
   clampCenter();
 }

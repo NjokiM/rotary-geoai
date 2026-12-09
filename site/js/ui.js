@@ -321,16 +321,16 @@ function registerTap(x, y) {
 }
 
 function doubleTapZoom(x, y) {
-  const fitScale = cam.min * 1.6;
+  const fitTarget = fitScale();
   lastZoomAt = Date.now();
-  if (cam.scale > fitScale * 1.08) {
+  if (cam.scale > fitTarget * 1.08) {
     // Already zoomed in: go back to exactly where we were before the zoom-in.
     if (preZoomCam) {
       cam.cx = preZoomCam.cx; cam.cy = preZoomCam.cy;
       cam.scale = Math.max(cam.min, Math.min(cam.max, preZoomCam.scale));
       preZoomCam = null;
     } else {
-      cam.scale = fitScale;
+      cam.scale = fitTarget;
       cam.cx = (G.W + G.E) / 2;
       cam.cy = (G.S + G.N) / 2;
     }

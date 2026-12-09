@@ -110,6 +110,20 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+// The window resize event is not enough. The stage can change height with the
+// window size unchanged -- the mobile footer grows when the source credit
+// wraps, the browser chrome collapses, a panel reflows -- and the canvas
+// backing store then keeps its old size: the drawing is squashed and the
+// bottom of the map is cut off where nobody can pan to it. Watch the canvas
+// box itself, not the window.
+if (window.ResizeObserver) {
+  let pending = false;
+  new ResizeObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; resize(); });
+  }).observe(cv);
+}
 
 function recomputeLimits() {
   const r = cv.getBoundingClientRect();

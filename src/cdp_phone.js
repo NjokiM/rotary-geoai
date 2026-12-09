@@ -102,10 +102,19 @@ async function main() {
                  cornerX: r.left < (s ? s.left + s.width / 2 : 0) ? 'left' : 'right',
                  cornerY: r.top < (s ? s.top + s.height / 2 : 0) ? 'top' : 'bottom' }; })(),
       countyBoxAtFit: (() => { fit(); draw();
-        return { x: Math.round(px(G.W)), y: Math.round(py(G.N)),
-                 w: Math.round(Math.abs(px(G.E) - px(G.W))), h: Math.round(Math.abs(py(G.S) - py(G.N))),
-                 canvasW: Math.round(cv.getBoundingClientRect().width),
-                 canvasH: Math.round(cv.getBoundingClientRect().height) }; })(),
+        // the real test: every vertex of the county outline on screen
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        for (const p of D.county) {
+          const x = px(p[0]), y = py(p[1]);
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+        const cw = Math.round(cv.getBoundingClientRect().width), ch = Math.round(cv.getBoundingClientRect().height);
+        return { minX: Math.round(minX), maxX: Math.round(maxX), minY: Math.round(minY), maxY: Math.round(maxY),
+                 w: Math.round(maxX - minX), h: Math.round(maxY - minY), canvasW: cw, canvasH: ch,
+                 fullyVisible: minX >= 0 && maxX <= cw && minY >= 0 && maxY <= ch,
+                 vertices: D.county.length };
+      })(),
     };
   })()`);
 

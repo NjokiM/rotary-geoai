@@ -12,7 +12,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function main() {
   // find or create a target for the url
   const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-  let target = list.find(t => t.type === 'page' && t.url.includes('localhost:8321'));
+  const host = new URL(url).host;
+  let target = list.find(t => t.type === 'page' && t.url.includes(host));
   if (!target) {
     target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
   }
@@ -120,10 +121,56 @@ async function main() {
              canvasH: Math.round(r.height) };
   })()`);
 
+  // --- the two touch affordances that replace the dead +/- buttons ---
+  const gestures = await evalJs(`(async () => {
+    const cv = document.getElementById('map');
+    const r = cv.getBoundingClientRect();
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+    const frame = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const PE = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, {
+      pointerId: id, clientX: r.left + x, clientY: r.top + y,
+      bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true }));
+    const out = {};
+
+    // a single tap must NOT zoom
+    fit(); draw();
+    const s0 = cam.scale;
+    PE('pointerdown', 1, 195, 200); PE('pointerup', 1, 195, 200);
+    await sleep(400); await frame();
+    out.singleTap = { scaleUnchanged: Math.abs(cam.scale - s0) < 1e-6 };
+
+    // a double tap zooms in around the tap
+    PE('pointerdown', 1, 195, 200); PE('pointerup', 1, 195, 200);
+    await sleep(80);
+    PE('pointerdown', 1, 195, 200); PE('pointerup', 1, 195, 200);
+    await sleep(400); await frame();
+    out.doubleTap = { zoomedIn: cam.scale > s0 * 1.2, scale: +cam.scale.toFixed(2), from: +s0.toFixed(2) };
+
+    // a second double tap must return to where the first one zoomed from
+    const before = cam.scale;
+    PE('pointerdown', 1, 195, 200); PE('pointerup', 1, 195, 200);
+    await sleep(80);
+    PE('pointerdown', 1, 195, 200); PE('pointerup', 1, 195, 200);
+    await sleep(400); await frame();
+    out.doubleTapToggle = { zoomedBackOut: cam.scale < before, scale: +cam.scale.toFixed(2),
+                            returnedToStart: Math.abs(cam.scale - s0) < 1e-6 };
+
+    // the fit button brings it back
+    const btn = document.getElementById('zoom-fit');
+    out.fitButton = { visible: !!btn && getComputedStyle(btn).display !== 'none' };
+    if (btn) { btn.click(); await frame(); }
+    // fit() deliberately lands at cam.min * 1.6 -- a little padding around the
+    // county -- so "at fit" is that, not cam.min.
+    const fitScale = cam.min * 1.6;
+    out.afterFitButton = { atFit: Math.abs(cam.scale - fitScale) < 1e-6,
+                           scale: +cam.scale.toFixed(2), fitScale: +fitScale.toFixed(2) };
+    return out;
+  })()`);
+
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   if (shot.result?.data) fs.writeFileSync(outPrefix + '.png', Buffer.from(shot.result.data, 'base64'));
 
-  console.log(JSON.stringify({ probe, pinch }, null, 2));
+  console.log(JSON.stringify({ probe, pinch, gestures }, null, 2));
   ws.close();
 }
 main().catch(e => { console.error('FAIL', e); process.exit(1); });

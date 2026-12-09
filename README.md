@@ -4,6 +4,8 @@ The live companion for a 30-minute Rotary talk: **"Data-Driven Solutions: how Ge
 Where? and What?"** Seven lenses over the whole of Nairobi county, built entirely from open data,
 running in a browser with no server and no network at runtime.
 
+**Live: <https://rotary-geoai.pages.dev/>** · repo: <https://github.com/NjokiM/rotary-geoai>
+
 **Open `site/index.html`. That is the whole install.**
 
 - Static files only — no build step at runtime, no CDN, no map library, no API key.
@@ -79,25 +81,34 @@ Unknown hashes fall back to `#/overview`.
 
 ## Deploy
 
-The site is plain static files — any host works. The intended path is GitHub + Cloudflare Pages:
+The site is plain static files — any host works. It is deployed on GitHub + Cloudflare Pages:
+
+- repo: <https://github.com/NjokiM/rotary-geoai> (public)
+- live: <https://rotary-geoai.pages.dev/>
 
 ```bash
 # 1. commit and push (the repo root is this directory)
-git init && git add site src data README.md speaker-run-sheet.md datasets-needed.md
-git commit -m "GeoAI Nairobi: seven lenses, static site + bake pipeline"
-gh repo create <owner>/rotary-geoai --public --source . --push
+git add site src README.md speaker-run-sheet.md datasets-needed.md
+git commit -m "…"
+git push
 
-# 2. Cloudflare Pages, direct upload (no build step: everything is pre-baked)
-npx wrangler pages deploy site --project-name rotary-geoai
+# 2. Cloudflare Pages, direct upload (no build step: everything is pre-baked).
+#    Needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in the environment.
+npx wrangler pages deploy site --project-name rotary-geoai --branch main
 ```
+
+`data/raw/` and `data/work/` are git-ignored (~590 MB, both regenerable); `site/data/*.js` is
+committed, so a fresh checkout is immediately publishable.
 
 `site/_headers` sets `Cache-Control: no-cache` for HTML and assets so a redeploy is visible
 immediately. `src/bake.py` additionally appends `?v=<sha256[:10]>` to every asset reference in
 `index.html` (`stamp_assets()`), so a stale CSS/JS file can never survive a deploy — this bit us
 once during verification, when the browser kept an old `routes.js` and the lens list never rebuilt.
 
-The QR on `#/start` encodes `location.href` without the hash, so it automatically points at whatever
-URL it is served from; from `file://` it falls back to `https://rotary-geoai.pages.dev/`.
+The QR on `#/start` encodes `location.origin + location.pathname` — hash and query string dropped —
+so it points at whatever host serves it without inheriting a visitor's `?utm_…` parameters; from
+`file://` it falls back to `https://rotary-geoai.pages.dev/`. Decoded from the live site with OpenCV
+(arriving with `?utm_source=test&x=1`): `https://rotary-geoai.pages.dev/`.
 
 ## Rebuilding the data
 

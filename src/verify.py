@@ -22,7 +22,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8321/index.html"
-OUT = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "out" / "verify"
+OUT = (pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "out" / "verify").resolve()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PORT = 9333
 
@@ -199,7 +199,7 @@ def main():
                     overlays:['modal','pin-card','caption'].filter(id=>{const el=document.getElementById(id);
                       if(!el)return false;const r=el.getBoundingClientRect();
                       return r.width>2&&r.height>2&&getComputedStyle(el).display!=='none';})};})()""")
-        info["png"] = str(p.relative_to(ROOT))
+        info["png"] = str(p.relative_to(ROOT)) if ROOT in p.parents else str(p)
         info["bytes"] = p.stat().st_size
         report["states"].append({"name": name, **info})
         print(f"  {name:22s} stage={info['stage']} canvas={info['canvas']} painted={info['painted']}% "
@@ -279,7 +279,8 @@ def main():
     report["keys"] = keys
     print("  ", keys)
 
-    report["hosts_thirdparty"] = [h for h in report["hosts"] if h not in ("localhost:8321", "127.0.0.1:8321", "localhost", "127.0.0.1")]
+    own = BASE.split("/")[2]  # whatever host we are testing IS first-party
+    report["hosts_thirdparty"] = [h for h in report["hosts"] if h != own]
     report["total_requests"] = sum(report["hosts"].values())
     (OUT / "report.json").write_text(json.dumps(report, indent=1))
     print("\nhosts:", report["hosts"])

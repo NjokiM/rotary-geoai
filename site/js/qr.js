@@ -299,7 +299,9 @@ const QR = (() => {
 function drawQR(canvasId, urlBoxId) {
   const cvQ = document.getElementById(canvasId);
   if (!cvQ) return;
-  const base = location.href.split('#')[0];
+  /* Encode the canonical page URL: drop the hash AND the query string, so a visitor
+     who arrives with ?utm_source=… or any other param still shows a clean QR. */
+  const base = location.origin + location.pathname;
   const url = /^https?:/.test(base) ? base : 'https://rotary-geoai.pages.dev/';
   const matrix = QR.encodeBytes(new TextEncoder().encode(url));
   const c = cvQ.getContext('2d');

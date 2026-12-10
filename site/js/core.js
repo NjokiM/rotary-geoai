@@ -104,20 +104,78 @@ function resize() {
   cv.width = r.width * dpr;
   cv.height = r.height * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!cam.scale) fit();
+  if (!cam.scale) frameDefault();
+  else { recomputeLimits(); clamp(); clampCenter(); }
   draw();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+// The window resize event is not enough. The stage can change height with the
+// window size unchanged -- the mobile footer grows when the source credit
+// wraps, the browser chrome collapses, a panel reflows -- and the canvas
+// backing store then keeps its old size: the drawing is squashed and the
+// bottom of the map is cut off where nobody can pan to it. Watch the canvas
+// box itself, not the window.
+if (window.ResizeObserver) {
+  let pending = false;
+  new ResizeObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; resize(); });
+  }).observe(cv);
+}
 
-function fit() {
+function recomputeLimits() {
   const r = cv.getBoundingClientRect();
   const sx = r.width / (G.E - G.W), sy = r.height / (G.N - G.S);
   cam.min = Math.min(sx, sy) * 0.9;
   cam.max = Math.max(sx, sy) * 24;
+}
+/* Two framings, and they are NOT the same thing.
+   frameDefault() is the opening shot: a little tighter than the county, so the
+   data fills the frame instead of floating in it.
+   fit() is the promise on the button -- the whole county, edge to edge -- and
+   it is what a phone needs as its way home.
+   These used to be one number, which meant "fit the county in view" cropped 44%
+   of the county off each side on a portrait phone: at 1.44x the county was 561px
+   wide on a 390px stage. */
+function frameDefault() {
+  recomputeLimits();
   cam.scale = cam.min * 1.6;
   clamp();
+  clampCenter();
+}
+/* The scale at which the whole county fits the stage, with a 4% margin. The
+   projection shrinks longitude by cos(lat), so the horizontal fit accounts for
+   it. The county is wider than it is tall, so on a portrait stage the width is
+   what binds and there is room to spare above and below. */
+function fitScale() {
+  const r = cv.getBoundingClientRect();
+  const m = Math.cos(((G.S + G.N) / 2) * Math.PI / 180);
+  const s = Math.min(r.width / ((G.E - G.W) * m), r.height / (G.N - G.S)) * 0.96;
+  return s > 0 ? s : cam.min;
+}
+function fit() {
+  recomputeLimits();
+  cam.scale = fitScale();
+  clamp();
+  clampCenter();
 }
 function clamp() { cam.scale = Math.max(cam.min, Math.min(cam.max, cam.scale)); }
+
+/* Keep the county in sight. Without this a pan can fling the map into empty
+   space and there is no way back except the zoom-out button, which phones
+   hide. The centre is allowed to leave the county by at most one viewport
+   worth on each side, so the map always has something on it. */
+function clampCenter() {
+  const r = cv.getBoundingClientRect();
+  const halfW = (r.width / 2) / (cam.scale * M2X());
+  const halfH = (r.height / 2) / cam.scale;
+  const padX = Math.max(halfW, (G.E - G.W) * 0.05);
+  const padY = Math.max(halfH, (G.N - G.S) * 0.05);
+  cam.cx = Math.max(G.W - padX, Math.min(G.E + padX, cam.cx));
+  cam.cy = Math.max(G.S - padY, Math.min(G.N + padY, cam.cy));
+}
 
 const px = lon => (lon - cam.cx) * cam.scale * M2X() + cv.getBoundingClientRect().width / 2;
 const py = lat => (cam.cy - lat) * cam.scale + cv.getBoundingClientRect().height / 2;

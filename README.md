@@ -79,6 +79,28 @@ Unknown hashes fall back to `#/overview`.
 | `?` | help |
 | `Esc` | close card / exit presenter mode |
 
+## On a phone
+
+The map is meant to be used with a thumb, so the touch gestures do the work that the `+`/`−`
+buttons used to do — and the buttons are hidden on touch devices, where they were 20 px slivers
+you could not hit anyway.
+
+| Gesture | Result |
+|---|---|
+| Pinch | zooms about the point between your fingers and keeps it there — the ground point under your fingers does not slide |
+| Drag | pans |
+| Double tap | zooms in around the tap; double tap again to go back where you were |
+| Fit button | the 44×44 target in the bottom-left corner of the map puts the whole county back on screen |
+
+The pinch is solved, not approximated: the ground point under each finger is recorded when the
+second finger lands, and the camera is then solved so that point stays under that finger. On the
+live site a symmetric spread of 1.24× lands at 1.23999× with **0** drift in longitude and latitude.
+
+"Fit" means fit. The opening shot of every route is deliberately a little tighter than the county
+so the data fills the frame, but the fit button puts the **whole** county on screen with a margin —
+on a 390 px phone that is 374 px of county in a 390 px stage. They used to be the same number, which
+meant the button labelled "Fit the county in view" cropped 44% of the county off each side.
+
 ## Deploy
 
 The site is plain static files — any host works. It is deployed on GitHub + Cloudflare Pages:
@@ -121,13 +143,23 @@ python3 src/bake.py      # data/work/ -> site/data/*.js + asset stamps   (~19 s)
 the aggregation (`agg_cells(...,'sum')` for population and built-up area, `'max'` for flood depth),
 the walk-time Dijkstra and the NDVI extraction all run in plain Python on GeoJSON and rasters.
 
-Two checks worth running before you publish:
+Two checks worth running before you publish, plus two that prove the phone story:
 
 ```bash
 python3 src/audit_js.py  # static: every call target declared, Math/Number members real,
                          # DOM ids present, lens + meta keys exist  (~instant, no browser)
 python3 src/verify.py    # 18 states in headless Chrome -> out/verify/*.png + report.json
+
+# the same suite against what is actually deployed, not your working copy
+python3 src/verify.py https://rotary-geoai.pages.dev out/verify-live
+
+# a real iPhone profile over CDP (390x844, dpr 3, touch emulation, coarse pointer),
+# which then drives a pinch and a double tap and fails if the ground point drifts
+node src/cdp_phone.js "https://rotary-geoai.pages.dev/#/map?lens=retail" /tmp/phone
 ```
+
+`cdp_phone.js` needs a Chrome started with `--remote-debugging-port=9333`; it speaks the DevTools
+protocol over Node's built-in `WebSocket`, so it has no dependencies either.
 
 `site/data/*.js` is committed on purpose: the site is a static artefact, so Cloudflare Pages serves
 it with no build step and a checkout is immediately publishable. `data/raw/` and `data/work/` are
@@ -155,18 +187,21 @@ Design after [karpathy.ai/usaciv](https://karpathy.ai/usaciv) (MIT).
 
 `python3 src/verify.py` drives headless Chrome over the DevTools Protocol (stdlib only — no
 playwright, no websocket-client) and writes one PNG per state plus `out/verify/report.json`.
-Latest run, 2026-12-09, served from `python3 -m http.server 8321`:
+Latest run, 2026-12-09, against the **deployed** site (`https://rotary-geoai.pages.dev`):
 
 | Check | Result |
 |---|---|
 | States captured | 18 PNGs — 12 desktop (6 routes + 7 lens maps), presenter, pin, light theme, 3 phone shots |
 | Canvas painted | 100% of sampled alpha pixels on every state |
 | Console / page errors | 0 / 0 |
-| Network requests | 19, all `localhost:8321` — **zero third-party hosts** |
+| Network requests | 19, all `rotary-geoai.pages.dev` — **zero third-party hosts** |
 | Presenter (`P`, `→`) | caption visible, "4 / 8 — Modelled river flooding…" after three steps |
 | Pin drop (`#/try`) | "Brightstar Medical Centre — 825 m away, ≈ 33 min walk" + flood status line |
 | Keyboard | `?` opens help, `Esc` closes it, `P` toggles presenter both ways |
-| Phone 390×844 | stage 390×526, legend strip visible, active lens chip scrolled into view |
+| Phone 390×844 | stage 390×547, legend strip visible, active lens chip scrolled into view |
+| Touch | `+`/`−` hidden, 44×44 fit button shown, no horizontal overflow, attribution not clipped |
+| Pinch (live site) | requested 1.24× → got 1.23999×, ground point under the fingers drifted **0** |
+| Double tap | zooms in 1.9×; a second double tap returns to exactly where it started |
 | Payload | `site/` 1.0 MB / 10 files — `meta.js` 587 KB, `lens-data.js` 396 KB |
 
 - 12 route states (`#/overview`, 7 × `#/map?lens=…`, `#/try`, `#/careful`, `#/start`, `#/methods`)

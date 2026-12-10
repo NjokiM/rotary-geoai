@@ -9,6 +9,7 @@ state, and writes a PNG per state to out/.
 Usage: python3 src/verify.py [base_url] [outdir]
 Writes: <outdir>/*.png and <outdir>/report.json
 """
+import argparse
 import base64
 import json
 import os
@@ -21,8 +22,8 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8321/index.html"
-OUT = (pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "out" / "verify").resolve()
+BASE = "http://localhost:8321/index.html"
+OUT = (ROOT / "out" / "verify").resolve()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PORT = 9333
 
@@ -174,9 +175,14 @@ def main():
             elif m == "Runtime.consoleAPICalled" and ev["params"]["type"] == "error":
                 report["console"].append(" ".join(str(a.get("value", a.get("description", ""))) for a in ev["params"]["args"])[:300])
 
-    def shot(name, w=None, h=None):
+    def shot(name, w=None, h=None, touch=False):
         if w:
-            ws.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=w < 600)
+            # mobile:true alone does NOT flip `pointer: coarse` — only the touch
+            # emulation does. Without it the phone screenshot silently renders
+            # the desktop pointer layout, i.e. it verifies nothing about phones.
+            ws.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1,
+                    mobile=w < 600, screenWidth=w, screenHeight=h)
+            ws.call("Emulation.setTouchEmulationEnabled", enabled=touch, maxTouchPoints=5 if touch else 1)
             time.sleep(0.7)
         data = ws.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)["data"]
         p = OUT / f"{name}.png"
@@ -254,10 +260,22 @@ def main():
     shot("light-theme")
     ws.eval("document.getElementById('btn-theme').click()")
 
-    print("== mobile 390x844 ==")
+    print("== mobile 390x844 (touch emulated -> pointer:coarse) ==")
     for name, h in [("overview", "#/overview"), ("map-agriculture", "#/map?lens=agriculture"), ("try", "#/try")]:
         load(BASE + h)
-        shot("m-" + name, 390, 844)
+        shot("m-" + name, 390, 844, touch=True)
+    # assert the phone-only affordances actually switched over
+    report["mobile"] = ws.eval("""(()=>({coarse:matchMedia('(pointer: coarse)').matches,
+        zoomIn:getComputedStyle(document.getElementById('zoom-in')).display,
+        zoomOut:getComputedStyle(document.getElementById('zoom-out')).display,
+        zoomFit:getComputedStyle(document.getElementById('zoom-fit')).display,
+        fitBox:(()=>{const r=document.getElementById('zoom-fit').getBoundingClientRect();
+                     return [Math.round(r.width),Math.round(r.height)];})(),
+        footSrcClipped:(()=>{const e=document.getElementById('foot-src');
+                     return e.scrollWidth>e.clientWidth+1;})(),
+        overflowX:document.documentElement.scrollWidth>innerWidth+1}))()""")
+    print("   ", report["mobile"])
+    ws.call("Emulation.setTouchEmulationEnabled", enabled=False)
     ws.call("Emulation.clearDeviceMetricsOverride")
 
     print("== keyboard ==")
@@ -291,4 +309,15 @@ def main():
 
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser(
+        description="End-to-end verification: drives headless Chrome over CDP "
+                    "across every route, presenter mode, pin drop, light theme "
+                    "and mobile viewport, and records every network request.")
+    ap.add_argument("base_url", nargs="?", default=BASE,
+                    help="site URL to test (default: %(default)s)")
+    ap.add_argument("outdir", nargs="?", default=str(OUT),
+                    help="where to write screenshots and report.json")
+    a = ap.parse_args()
+    BASE = a.base_url
+    OUT = pathlib.Path(a.outdir).resolve()
     main()

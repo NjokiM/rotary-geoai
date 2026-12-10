@@ -7,6 +7,7 @@ Every output value keeps its source, date and licence alongside it.
 """
 import base64
 import hashlib
+import argparse
 import csv
 import datetime
 import json
@@ -299,7 +300,7 @@ from otags import other_tags
 # ---------------------------------------------------------------- main
 
 
-def main():
+def main(stamp=True):
     os.makedirs(os.path.join(C.SITE, "data"), exist_ok=True)
     county = C.County(os.path.join(C.RAW, "ken_admin", "ken_admin1.geojson"))
     in_county = np.array([
@@ -582,7 +583,8 @@ def main():
     for p in ("meta.js", "lens-data.js"):
         s = os.path.getsize(os.path.join(C.SITE, "data", p))
         print(f"[write] {p}: {s:,} bytes {'OK' if s < 1048576 else 'OVER 1MB'}")
-    stamp_assets()
+    if stamp:
+        stamp_assets()
     print("[done]")
 
 
@@ -635,4 +637,11 @@ def _outer(geom):
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(
+        description="Bake the county-wide grid, lens layers and stats into "
+                    "site/data/meta.js and site/data/lens-data.js, then stamp "
+                    "the asset version hash into site/index.html.")
+    ap.add_argument("--no-stamp", action="store_true",
+                    help="skip the ?v= asset-hash rewrite on index.html")
+    a = ap.parse_args()
+    main(stamp=not a.no_stamp)

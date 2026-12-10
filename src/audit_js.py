@@ -3,19 +3,21 @@
   1. call sites whose target is never declared          -> typo / missing function
   2. Math.<member> / Number.<member> that don't exist   -> the Math.radians bug class
   3. DOM ids selected by JS but not present anywhere    -> dead $() returning null
-  4. lens keys used by JS that aren't in derived.json   -> silent undefined surfaces
+  4. keys used by JS that aren't in the baked data     -> silent undefined surfaces
   5. classes selected by JS with no CSS rule            -> invisible UI
 Run: python3 src/audit_js.py   (exit 1 on any hard problem)
+Audits the LIVE site in site/ (js/, index.html, css/, data/).
 """
 import re, sys, json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-JS = ROOT / "src" / "js"
-ORDER = ["core.js", "lense.js", "ui.js", "routes.js", "pin.js", "modals.js", "presenter.js", "qr.js"]
-tpl = (ROOT / "src" / "template.html").read_text()
-css = (ROOT / "src" / "style.css").read_text()
+SITE = ROOT / "site"
+JS = SITE / "js"
+ORDER = ["core.js", "qr.js", "routes.js", "ui.js", "app.js"]
+tpl = (SITE / "index.html").read_text()
+css = (SITE / "css" / "style.css").read_text()
 files = {f: (JS / f).read_text() for f in ORDER}
-tpl_js = "\n".join(re.findall(r"<script>(.*?)</script>", tpl, flags=re.S))
+tpl_js = "\n".join(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", tpl, flags=re.S))
 raw = "\n".join(files[f] for f in ORDER) + "\n" + tpl_js
 
 
@@ -128,6 +130,7 @@ parseInt parseFloat isNaN isFinite encodeURI encodeURIComponent decodeURI decode
 fetch alert prompt confirm Blob URL File FileReader Image Audio Worker CryptoJS require module exports
 Uint8Array Int8Array Uint16Array Int16Array Uint32Array Int32Array Float32Array Float64Array
 BigInt64Array BigUint64Array ArrayBuffer DataView SharedArrayBuffer BigInt
+TextEncoder TextDecoder URLSearchParams matchMedia requestIdleCallback
 """.split())
 KW = set("""if for while switch catch return typeof new function do else case delete void in of
 instanceof await yield""".split())
@@ -175,17 +178,58 @@ css_cls = set(re.findall(r"\.([A-Za-z][\w-]*)", css))
 for c in sorted(selc - css_cls):
     soft.append("NO CSS RULE     .%s" % c)
 
-payload = json.loads((ROOT / "data" / "derived.json").read_text())
-lens_keys = set(payload["lenses"].keys())
-for u in sorted(set(re.findall(r"D\.lenses\.(\w+)", code))):
+def load_baked(path, var):
+    """site/data/*.js assigns window.<VAR> = {...}; parse that JSON back out."""
+    txt = path.read_text()
+    m = re.search(r"window\.%s\s*=\s*" % var, txt)
+    if not m:
+        sys.exit("cannot find window.%s in %s" % (var, path))
+    blob = txt[m.end():].strip()
+    if blob.endswith(";"):
+        blob = blob[:-1]
+    return json.loads(blob)
+
+
+grid = load_baked(SITE / "data" / "meta.js", "GRID_DATA")
+lens = load_baked(SITE / "data" / "lens-data.js", "LENS_DATA")
+grid_keys = set(grid.keys())
+lens_keys = set(lens.keys())
+
+# D.<key>  (D = window.GRID_DATA) must exist in the baked grid payload
+for u in sorted(set(re.findall(r"(?<![\w.$])D\.(\w+)", code))):
+    if u not in grid_keys:
+        problems.append("NO SUCH DATA KEY  D.%s" % u)
+
+# LENS_DATA.<key> must exist in the baked lens payload
+for u in sorted(set(re.findall(r"(?<![\w.$])LENS_DATA\.(\w+)", code))):
     if u not in lens_keys:
-        problems.append("NO SUCH LENS KEY  D.lenses.%s" % u)
-for u in sorted(set(re.findall(r"""lensVal\(\s*['"]([\w_]+)['"]""", raw))):
-    if u not in lens_keys:
-        problems.append("NO SUCH LENS KEY  '%s'" % u)
-ids_from_payload = set(re.findall(r"D\.meta\.(\w+)", code))
-for u in sorted(ids_from_payload - set(payload["meta"].keys())):
-    problems.append("NO SUCH META KEY  D.meta.%s" % u)
+        problems.append("NO SUCH LENS KEY  LENS_DATA.%s" % u)
+
+# the lens rail order and the lens metadata must agree with the baked lenses
+order_m = re.search(r"LENS_ORDER\s*=\s*\[([^\]]*)\]", raw)
+order = set(re.findall(r"['\"]([\w]+)['\"]", order_m.group(1))) if order_m else set()
+for u in sorted(order - lens_keys):
+    problems.append("NO SUCH LENS KEY  LENS_ORDER '%s'" % u)
+# LENS_DATA may also hold base layers (population, buildings) that are not rail lenses,
+# so only the reverse direction is an error: a rail lens with no baked payload.
+
+meta_m = re.search(r"LENS_META\s*=\s*\{", raw)
+if meta_m:
+    block, depth, i = "", 1, meta_m.end()
+    while i < len(raw) and depth:
+        ch = raw[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        if depth:
+            block += ch
+        i += 1
+    meta_keys = set(re.findall(r"^\s*(\w+)\s*:\s*\{", block, flags=re.M))
+    for u in sorted(meta_keys - lens_keys):
+        problems.append("NO SUCH LENS KEY  LENS_META.%s" % u)
+    for u in sorted(order - meta_keys):
+        problems.append("NO LENS_META ENTRY  %s" % u)
 
 print("audit: %d JS lines -> %d code lines, %d declared names, %d known ids, %d lens keys"
       % (len(raw.splitlines()), len(code.splitlines()), len(declared), len(ids), len(lens_keys)))

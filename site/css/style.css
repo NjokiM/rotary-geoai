@@ -43,6 +43,11 @@ kbd{font-family:var(--mono);font-size:10px;background:var(--chip);border:1px sol
      credit (#foot-src) to width 0 — which is an attribution problem, not cosmetic. */
   #foot-keys{display:none}
   #foot-src{flex:1;min-width:0;text-align:left}
+  /* The source credit is ODbL attribution, not decoration: let it wrap to two
+     lines instead of ellipsising it away, and let the footer row grow to fit. */
+  #bottombar{white-space:normal;align-items:flex-start;padding:5px 10px;line-height:1.35}
+  #foot-src{overflow:visible;text-overflow:clip;white-space:normal}
+  #app{grid-template-rows:52px 1fr 230px auto}
   /* the panel scrolls behind a fixed row edge; keep the last line off the fold */
   #right{padding-bottom:22px}
 }
@@ -86,11 +91,20 @@ kbd{font-family:var(--mono);font-size:10px;background:var(--chip);border:1px sol
 #stage{grid-area:stage;position:relative;overflow:hidden;background:var(--bg3)}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #map.pin{cursor:crosshair}
-#map-hud{position:absolute;left:10px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5}
+#map-hud{position:absolute;left:10px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5;
+  align-items:flex-start}
 #zoombar{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;
   background:var(--panel)}
 #zoombar button{width:32px;height:30px;font-size:16px;color:var(--fg2)}
 #zoombar button:hover{background:var(--chip);color:var(--fg)}
+/* Fit-to-view is the escape hatch: on a phone the +/- buttons are hidden
+   (pinch and double-tap do the work) but you still need a one-tap way home. */
+#zoom-fit{display:none}
+@media (pointer:coarse){
+  #zoombar button#zoom-in,#zoombar button#zoom-out{display:none}
+  #zoombar button#zoom-fit{display:grid;place-items:center;width:44px;height:44px;
+    font-size:19px;padding:0}
+}
 #map-note{max-width:300px;font-size:10.5px;color:var(--fg2);background:var(--panel);
   border:1px solid var(--line);border-radius:8px;padding:6px 9px}
 #bottombar{grid-area:bottom;display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -177,6 +191,7 @@ body.talk #topbar,body.talk #left,body.talk #right,body.talk #bottombar{display:
   #map-hud{bottom:8px}
 }
 body.talk #lensbar{display:none}
+body.talk #zoombar{display:none}
 
 /* ---------- narrow screens: must come after the base #left rule (same specificity, later wins) ---------- */
 #mlegend{display:none}

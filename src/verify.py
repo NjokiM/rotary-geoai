@@ -10,14 +10,18 @@ Usage: python3 src/verify.py [base_url] [outdir]
 Writes: <outdir>/*.png and <outdir>/report.json
 """
 import argparse
+import atexit
 import base64
 import json
 import os
 import pathlib
+import shutil
+import signal
 import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -25,7 +29,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASE = "http://localhost:8321/index.html"
 OUT = (ROOT / "out" / "verify").resolve()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-PORT = 9333
+PORT = 0        # set by launch(): OUR ephemeral port, never a shared one
+PROC = None     # the Chrome we spawned, retained so _reap() can kill it
+PROFILE = None  # its throwaway --user-data-dir
 
 
 # ---------------------------------------------------------------- CDP plumbing
@@ -118,23 +124,55 @@ class WS:
         return res.get("value")
 
 
-def launch():
-    try:
-        urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=2).read()
-    except Exception:
-        subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
-                          f"--remote-debugging-port={PORT}", "--hide-scrollbars",
-                          "--window-size=1280,900", "about:blank"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(60):
-            time.sleep(0.25)
+def _free_port():
+    """Ask the OS for a port nobody is using. Hardcoding 9333 means a run can
+    silently attach to a stale Chrome left behind by an earlier run."""
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def _reap():
+    """Kill the Chrome we started and remove its profile. Idempotent, and safe
+    to call from atexit AND from a signal handler."""
+    global PROC, PROFILE
+    if PROC is not None:
+        if PROC.poll() is None:
+            PROC.terminate()
             try:
-                urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=2).read()
-                break
-            except Exception:
-                continue
-        else:
-            raise RuntimeError("Chrome did not expose the debugging port")
+                PROC.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                PROC.kill()
+                PROC.wait(timeout=5)
+        PROC = None
+    if PROFILE is not None:
+        shutil.rmtree(PROFILE, ignore_errors=True)
+        PROFILE = None
+
+
+def launch():
+    """Start OUR OWN Chrome on a private port with a throwaway profile, and
+    keep the handle so it can be reaped. Never reuse a browser we did not
+    start: that is how two harnesses end up driving the same tab."""
+    global PORT, PROC, PROFILE
+    PORT = _free_port()
+    PROFILE = tempfile.mkdtemp(prefix="verify-chrome-")
+    PROC = subprocess.Popen(
+        [CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
+         f"--remote-debugging-port={PORT}", f"--user-data-dir={PROFILE}",
+         "--hide-scrollbars", "--window-size=1280,900", "about:blank"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        if PROC.poll() is not None:
+            raise RuntimeError(f"Chrome exited early (rc={PROC.returncode})")
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=2).read()
+            return
+        except Exception:
+            time.sleep(0.25)
+    raise RuntimeError("Chrome did not expose the debugging port")
 
 
 def new_tab():
@@ -145,6 +183,11 @@ def new_tab():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     launch()
+    # Every exit path must take the browser down with it: a leaked headless
+    # Chrome outlives the script by hours and holds a port and a profile.
+    atexit.register(_reap)
+    for _sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(_sig, lambda *_: (_reap(), sys.exit(143)))
     report = {"base": BASE, "states": [], "hosts": {}, "errors": [], "console": []}
     ws = WS(new_tab())
     ws.call("Page.enable")
